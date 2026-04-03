@@ -1,10 +1,10 @@
-# Yahoo Email Fetcher
+# Email Fetcher
 
-A lightweight Python script that connects to Yahoo Mail via IMAP and stores emails in a local SQLite database.
+A lightweight Python script that connects to any email provider via IMAP and stores emails in a local SQLite database.
 
 ## Features
 
-- Connects to Yahoo Mail using IMAP4_SSL (port 993)
+- Connects to any IMAP email server (Gmail, Yahoo, Outlook, etc.)
 - Fetches all emails from the INBOX
 - Decodes MIME-encoded subjects and bodies (supports UTF-8 and other encodings)
 - Extracts plain text email bodies
@@ -17,38 +17,47 @@ A lightweight Python script that connects to Yahoo Mail via IMAP and stores emai
 ## Prerequisites
 
 - Python 3.7+
-- A Yahoo Mail account
-- A Yahoo App Password (not your account password)
+- An email account with IMAP access enabled
+- IMAP credentials (app password or regular password depending on provider)
 
 ---
 
 ## Setup
 
-### 1. Generate a Yahoo App Password
+### 1. Enable IMAP on Your Email Account
 
-Yahoo requires an App Password for IMAP access (your main account password won't work):
+#### Gmail / Google Workspace
+1. Sign in to your Google Account
+2. Go to **Security** → **2-Step Verification** (enable if not already)
+3. Go to **Security** → **App passwords**
+4. Select "Mail" and generate a password
 
-1. Sign in to your Yahoo account at [https://login.yahoo.com](https://login.yahoo.com)
-2. Navigate to **Account Security**
-3. Scroll down to **App passwords**
-4. Select "Mail" from the app dropdown
-5. Click **Generate password**
-6. Copy the 16-character password (format: `xxxx xxxx xxxx xxxx`)
+#### Yahoo Mail
+1. Sign in to your Yahoo account
+2. Go to **Account Security**
+3. Scroll to **App passwords** → **Generate password**
+4. Select "Mail" and copy the password
+
+#### Outlook / Microsoft
+1. Sign in to your Microsoft account
+2. Go to **Security** → **Advanced security options**
+3. Enable **Two-step verification**
+4. Go to **App passwords** and generate one
+
+#### Other Providers
+Check your email provider's documentation for IMAP app password instructions.
 
 ### 2. Configure the Script
 
-Open `fetch_yahoo.py` and update the configuration section at the top:
+Open `fetch_email.py` and update the configuration:
 
 ```python
-EMAIL = "your_email@yahoo.com"
-APP_PASSWORD = "your_yahoo_app_password"
-```
+EMAIL = "your_email@example.com"
+APP_PASSWORD = "your_app_password"
 
-You can also customize these optional settings:
+IMAP_SERVER = "imap.example.com"      # Provider's IMAP server
+IMAP_PORT = 993                        # IMAPS port (usually 993)
 
-```python
-IMAP_SERVER = "imap.mail.yahoo.com"
-IMAP_PORT = 993
 DB_NAME = "emails.db"
 ```
 
@@ -57,8 +66,20 @@ DB_NAME = "emails.db"
 No dependencies to install — Python's standard library handles everything:
 
 ```bash
-python fetch_yahoo.py
+python fetch_email.py
 ```
+
+---
+
+## Common IMAP Settings
+
+| Provider | Server | Port | Notes |
+|----------|--------|------|-------|
+| Gmail | `imap.gmail.com` | 993 | Requires App Password |
+| Yahoo | `imap.mail.yahoo.com` | 993 | Requires App Password |
+| Outlook | `outlook.office365.com` | 993 | Requires App Password |
+| iCloud | `imap.mail.me.com` | 993 | Requires App Password |
+| Custom/Other | Check provider docs | 993 | Usually uses SSL |
 
 ---
 
@@ -70,7 +91,7 @@ On the first execution, the script will:
 
 1. Create `emails.db` (SQLite database)
 2. Create the `emails` table
-3. Connect to Yahoo Mail
+3. Connect to the email server
 4. Fetch and save all emails from INBOX
 
 ### Subsequent Runs
@@ -228,7 +249,7 @@ cursor.execute("""
 
 ```
 .
-├── fetch_yahoo.py    # Main script (configuration + logic)
+├── fetch_email.py    # Main script (configuration + logic)
 ├── emails.db         # SQLite database (created on first run)
 └── README.md         # This file
 ```
@@ -286,6 +307,17 @@ status, messages = mail.search(None, 'FROM "newsletter@example.com"')
 status, messages = mail.search(None, 'SUBJECT "order"')
 ```
 
+### Fetch from Multiple Folders
+
+```python
+# List all folders
+status, folders = mail.list()
+
+# Select a specific folder
+mail.select("'[Gmail]/Sent Mail'")  # Gmail sent emails
+mail.select("Sent")                  # Other providers
+```
+
 ### Export to CSV
 
 ```python
@@ -316,9 +348,12 @@ def export_to_csv():
 imaplib.error: [AUTHENTICATIONFAILED] Authentication failed
 ```
 
-**Cause**: Wrong password or using account password instead of App Password.
+**Cause**: Wrong password, using account password instead of app password, or IMAP not enabled.
 
-**Solution**: Generate a new App Password from Yahoo Account Security settings.
+**Solution**: 
+- Verify your credentials
+- Generate an app password if not using one
+- Enable IMAP in your email account settings
 
 ### Connection Timeout
 
@@ -336,13 +371,14 @@ TimeoutError: [WinError 10060] A connection attempt failed
 ### Empty Database After Run
 
 **Cause**: 
-- Wrong email address configured
+- Wrong email address or password
 - INBOX is empty
-- IMAP not enabled on Yahoo account
+- IMAP not enabled on email account
 
 **Solution**:
-- Verify credentials by logging into Yahoo Mail in browser
-- Enable IMAP in Yahoo Mail settings: Settings → See all settings → Mailboxes → IMAP
+- Verify credentials by logging into webmail
+- Enable IMAP in account settings
+- Check spam/junk folders
 
 ### Unicode Decode Errors
 
@@ -356,10 +392,10 @@ TimeoutError: [WinError 10060] A connection attempt failed
 
 | Concern | Recommendation |
 |---------|----------------|
-| Credentials | Never commit `fetch_yahoo.py` with real credentials to version control |
+| Credentials | Never commit `fetch_email.py` with real credentials to version control |
 | App Password | Treat it like a regular password — it grants full inbox access |
 | Database | The `emails.db` file contains email content; secure accordingly |
-| IMAP | Yahoo may block access after too many connections; add delays if scraping large mailboxes |
+| IMAP | Some providers may block access after too many connections |
 
 ### Using Environment Variables
 
@@ -368,32 +404,24 @@ For safer credential handling:
 ```python
 import os
 
-EMAIL = os.environ.get("YAHOO_EMAIL")
-APP_PASSWORD = os.environ.get("YAHOO_APP_PASSWORD")
+EMAIL = os.environ.get("EMAIL")
+APP_PASSWORD = os.environ.get("EMAIL_APP_PASSWORD")
+IMAP_SERVER = os.environ.get("IMAP_SERVER")
 ```
 
 Then set environment variables:
 
 ```bash
 # Linux/macOS
-export YAHOO_EMAIL="your_email@yahoo.com"
-export YAHOO_APP_PASSWORD="your_app_password"
+export EMAIL="your_email@example.com"
+export EMAIL_APP_PASSWORD="your_app_password"
+export IMAP_SERVER="imap.example.com"
 
 # Windows (CMD)
-set YAHOO_EMAIL=your_email@yahoo.com
-set YAHOO_APP_PASSWORD=your_app_password
+set EMAIL=your_email@example.com
+set EMAIL_APP_PASSWORD=your_app_password
+set IMAP_SERVER=imap.example.com
 ```
-
----
-
-## Yahoo IMAP Settings
-
-| Setting | Value |
-|---------|-------|
-| Server | `imap.mail.yahoo.com` |
-| Port | `993` (SSL required) |
-| Connection | IMAP4 over SSL |
-| Authentication | App Password (not account password) |
 
 ---
 
